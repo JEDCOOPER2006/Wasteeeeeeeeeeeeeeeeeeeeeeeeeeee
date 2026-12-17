@@ -81,47 +81,57 @@ app.post('/api/sms-webhook', async (req, res) => {
 // =========================================================
 app.post('/api/notify-residents', async (req, res) => {
   try {
-    const { area, status, customMessage } = req.body;
+    const { area, status, reason } = req.body;
     if (!area || !status) {
       return res.status(400).json({ error: 'Missing area or status' });
     }
 
-    await ensureAuth();
-
-    // Find all registered residents in that barangay who consented to SMS
-    const q = query(
+    let message = '';
+    if (status === 'In Progress') {
+      message = `VILLANUEVA WASTE ALERT: Our garbage collection truck is ON THE WAY to Brgy. ${area}. Please prepare your waste.`;
+    } else if (status === 'Delayed') {
+      const extra = reason ? ` Reason: ${reason}.` : '';
+      message = `VILLANUEVA WASTE ALERT: Garbage collection in Brgy. ${area} is DELAYED today.${extra} Please keep your waste secured until further notice.`;
+    } else if (status === 'Cancelled') {
+      message = `VILLANUEVA WASTE ALERT: Garbage collection in Brgy. ${area} is CANCELLED today. Please keep your waste inside your property.`;
+    } else {
+      return res.status(200).json({ queued: 0, message: 'No alert needed for this status' });
+    }
+  
+    if (!auth.currentUser && process.env.SMS_BOT_EMAIL && process.env.SMS_BOT_PASSWORD) {
+      await signInWithEmailAndPassword(
+        auth,
+        process.env.SMS_BOT_EMAIL,
+        process.env.SMS_BOT_PASSWORD
+      );
+    }
+      const q = query(
       collection(db, 'residents'),
       where('barangay', '==', area),
       where('consent', '==', true)
     );
     const snap = await getDocs(q);
 
-    const text =
-      customMessage ||
-      (status === 'In Progress'
-        ? `VILLANUEVA WASTE ALERT: Our garbage collection truck is ON THE WAY to Brgy. ${area}. Please prepare your waste.`
-        : `VILLANUEVA WASTE ALERT: Garbage collection for Brgy. ${area} is CANCELLED / NOT COMING today.`);
-
-    let count = 0;
     snap.forEach((docSnap) => {
-      const resident = docSnap.data();
-      if (resident.mobile) {
+      const mobile = formatPHNumber(docSnap.data().mobile);
+      if (mobile) {
         smsOutbox.push({
-          id: `${Date.now()}-${count}`,
-          to: formatPHNumber(resident.mobile),
-          text,
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          to: mobile,
+          text: message,
         });
-        count++;
       }
     });
 
-    console.log(`[OUTBOUND QUEUED] ${count} SMS messages queued for Brgy. ${area} (${status})`);
-    return res.status(200).json({ success: true, queued: count, message: text });
+
+    console.log(`[OUTBOUND QUEUED] ${snap.size} SMS messages queued for Brgy. ${area} (${status})`);
+    return res.status(200).json({ queued: snap.size });
   } catch (err) {
-    console.error('Notify residents error:', err);
-    return res.status(500).json({ error: 'Failed to queue resident notifications' });
+    console.error('Notify error:', err);
+    return res.status(500).json({ error: 'Failed to queue resident alerts' });
   }
 });
+
 
 // MacroDroid calls this endpoint to pick up the next SMS to send from your SIM
 app.get('/api/next-sms', (_req, res) => {

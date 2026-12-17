@@ -1,6 +1,7 @@
-
+export type Role = 'admin' | 'municipal_head' | 'driver';
 // 'driver' is the stored id of the Waste Collector role (kept so existing accounts keep working).
-export type Role = 'admin' | 'driver' | 'municipal_head';
+export type Status = 'Scheduled' | 'In Progress' | 'Delayed' | 'Completed' | 'Cancelled';
+
 
 export interface Prefs {
   notifyToday: boolean;
@@ -43,7 +44,6 @@ export type AdminEditable = Partial<
   Pick<AppUser, 'name' | 'role' | 'active' | 'position' | 'phone' | 'smsNumber' | 'smsDeviceId'>
 >;
 
-export type Status = 'Scheduled' | 'In Progress' | 'Completed' | 'Cancelled';
 
 export interface Schedule {
   id: string;

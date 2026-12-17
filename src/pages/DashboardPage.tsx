@@ -709,24 +709,34 @@ export const DashboardPage: React.FC = () => {
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <ScheduleStatusTag status={s.status} />
-                        {s.status === 'Scheduled' && (
-                          <button
-                            type="button"
-                            onClick={() => changeScheduleStatus(s, 'In Progress')}
-                            className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 whitespace-nowrap"
-                          >
-                            Start Route
-                          </button>
-                        )}
-                        {s.status !== 'Completed' && s.status !== 'Cancelled' && (
-                          <button
-                            type="button"
-                            onClick={() => changeScheduleStatus(s, 'Completed')}
-                            className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 whitespace-nowrap"
-                          >
-                            Mark Completed
-                          </button>
-                        )}
+                                     {(s.status === 'Scheduled' || s.status === 'Delayed') && (
+                <button
+                  type="button"
+                  onClick={() => changeScheduleStatus(s, 'In Progress')}
+                  className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 whitespace-nowrap"
+                >
+                  Start Route
+                </button>
+              )}
+              {s.status !== 'Delayed' && s.status !== 'Completed' && s.status !== 'Cancelled' && (
+                <button
+                  type="button"
+                  onClick={() => changeScheduleStatus(s, 'Delayed')}
+                  className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 whitespace-nowrap"
+                >
+                  Report Delay
+                </button>
+              )}
+              {s.status !== 'Completed' && s.status !== 'Cancelled' && (
+                <button
+                  type="button"
+                  onClick={() => changeScheduleStatus(s, 'Completed')}
+                  className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 whitespace-nowrap"
+                >
+                  Mark Completed
+                </button>
+              )}
+
                       </div>
                     </div>
                   ))
