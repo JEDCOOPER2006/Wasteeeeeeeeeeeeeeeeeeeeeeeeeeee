@@ -567,19 +567,28 @@ export const WasteProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [user]
   );
 
-  const changeScheduleStatus = useCallback(
+   const changeScheduleStatus = useCallback(
     async (s: Schedule, status: Status) => {
       try {
         const updated: Schedule = { ...s, status };
-        if (user?.role === 'driver') {
+        if (user?.role === 'driver' || (user?.role as string) === 'waste_collector') {
           await updateDoc(doc(db, 'schedules', s.id), { status });
         } else {
-          const { id, ...rest } = updated;
+         const { id, ...rest } = updated;
           await setDoc(doc(db, 'schedules', id), rest);
         }
         setSchedules((prev) => prev.map((item) => (item.id === s.id ? updated : item)));
         setNotice({ text: `${s.area}: marked ${status.toLowerCase()}.`, tone: 'ok' });
         void logActivity(user, 'Updated collection status', `${s.area} - ${s.status} to ${status}`);
+
+        // Trigger Outbound SMS alert to registered residents when truck is Coming or Cancelled
+        if (status === 'In Progress' || status === 'Cancelled') {
+          fetch('http://localhost:4000/api/notify-residents', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ area: s.area, status }),
+          }).catch((err) => console.error('Failed to trigger SMS alert:', err));
+        }
       } catch (e) {
         console.error('Status update error:', e);
         setNotice({ text: 'Failed to update collection status.', tone: 'bad' });
@@ -587,6 +596,7 @@ export const WasteProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     },
     [user]
   );
+
 
   const saveManualConcern = useCallback(
     async (data: { resident: string; phone: string; area: string; subject: string; details: string }): Promise<string> => {
